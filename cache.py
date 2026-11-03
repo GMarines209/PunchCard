@@ -15,11 +15,14 @@ def handle_deep_search(fighter_name):
         url = spider.find_by_name(fighter_name)
         if(url == None):
             return []
-        stats = scraper.scrape_all([url]) 
+        stats = scraper.scrape_all([url])
+        if(not stats or stats[0] is None):
+            print("[!] scrape failed for", fighter_name, "— transient error, try again later")
+            return []
         database.save_complete_fighter(stats[0])
         names = database.search_fighters(fighter_name)
 
-        # on sucessfull db save we then download the images
+        # on sucessfull db download the images
         slug = download_portrait.strip_name(stats[0]["name"])
         fid = stats[0]["fighterid"]
         download_portrait.image_download(slug, fid)

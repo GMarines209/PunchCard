@@ -1,726 +1,606 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PunchCard</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d0e11">
+<title>PunchCard — Fighter dashboard</title>
 <style>
-  /* ---- design tokens ---------------------------------------------------- */
-  :root{
-    --bg:        #0b0d10;   /* arena black                     */
-    --panel:     #14181d;   /* raised surface                  */
-    --panel-2:   #1b2027;   /* input / row surface             */
-    --line:      #262d36;   /* hairline dividers               */
-    --ink:       #f2f4f7;   /* primary text                    */
-    --ink-dim:   #8b94a3;   /* labels / secondary              */
-    --ink-faint: #545c68;   /* tertiary                        */
-    --accent:    #d20a0a;   /* UFC red — used sparingly        */
-    --accent-ink:#ff5a4d;   /* red for text on dark            */
-    --win:       #3ad29f;   /* highlight / positive            */
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%}
-  body{
-    background:
-      radial-gradient(1200px 500px at 50% -200px, #1a1f27 0%, transparent 70%),
-      var(--bg);
-    color:var(--ink);
-    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
-    -webkit-font-smoothing:antialiased;
-    min-height:100%;
-  }
-  .mono{font-family:"SFMono-Regular",ui-monospace,"Cascadia Mono","Consolas",monospace}
-
-  /* ---- masthead --------------------------------------------------------- */
-  header{
-    border-bottom:1px solid var(--line);
-    padding:20px 24px;
-    display:flex;align-items:baseline;gap:14px;
-    background:linear-gradient(180deg,#0e1116, #0b0d10);
-  }
-  .brand{
-    font-weight:800;letter-spacing:.14em;font-size:20px;text-transform:uppercase;
-  }
-  .brand b{color:var(--accent-ink)}
-  .brand-sub{color:var(--ink-faint);font-size:11px;letter-spacing:.28em;text-transform:uppercase}
-
-  /* ---- mode toggle (segmented control in header) ----------------------- */
-  .mode-toggle{
-    margin-left:auto;display:inline-flex;background:var(--panel-2);
-    border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px;
-  }
-  .mode-toggle button{
-    background:transparent;color:var(--ink-dim);border:none;
-    padding:8px 16px;border-radius:6px;font-size:12px;font-weight:700;
-    letter-spacing:.08em;text-transform:uppercase;cursor:pointer;
-  }
-  .mode-toggle button:hover{color:var(--ink);filter:none}
-  .mode-toggle button.active{background:var(--accent);color:#fff}
-  .mode-toggle button.active:hover{filter:brightness(1.1)}
-  @media (max-width:520px){
-    header{flex-wrap:wrap}
-    .mode-toggle{margin-left:0;width:100%}
-    .mode-toggle button{flex:1}
-  }
-
-  /* ---- layout ----------------------------------------------------------- */
-  .wrap{
-    max-width:1000px;margin:0 auto;padding:28px 24px 64px;
-    display:grid;grid-template-columns:340px 1fr;gap:28px;
-  }
-  @media (max-width:820px){
-    .wrap{grid-template-columns:1fr;gap:20px}
-  }
-
-  /* ---- search panel ----------------------------------------------------- */
-  .search-panel{align-self:start;position:sticky;top:24px}
-  @media (max-width:820px){.search-panel{position:static}}
-
-  .eyebrow{
-    font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-faint);
-    margin-bottom:10px;
-  }
-  .search-row{display:flex;gap:8px}
-  input[type=text]{
-    flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
-    padding:12px 14px;font-size:15px;border-radius:8px;outline:none;
-  }
-  input[type=text]:focus{border-color:var(--accent);}
-  input[type=text]::placeholder{color:var(--ink-faint)}
-  button{
-    background:var(--accent);color:#fff;border:none;padding:0 18px;border-radius:8px;
-    font-weight:700;letter-spacing:.04em;cursor:pointer;font-size:14px;
-  }
-  button:hover{filter:brightness(1.1)}
-  button:active{transform:translateY(1px)}
-
-  .results{margin-top:16px;display:flex;flex-direction:column;gap:8px}
-  .result{
-    display:flex;align-items:center;gap:12px;
-    background:var(--panel);border:1px solid var(--line);border-radius:10px;
-    padding:10px 12px;cursor:pointer;text-align:left;width:100%;
-    transition:border-color .12s, background .12s;
-  }
-  .result:hover{border-color:var(--accent);background:var(--panel-2)}
-  .result.active{border-color:var(--accent-ink)}
-  .result img{
-    width:44px;height:44px;border-radius:8px;object-fit:cover;object-position:top center;
-    background:var(--panel-2);flex:none;
-  }
-  .result .r-name{font-weight:700;font-size:14px;line-height:1.15}
-  .result .r-meta{color:var(--ink-dim);font-size:12px;margin-top:2px}
-  .result .r-meta .rec{color:var(--ink)}
-
-  .hint,.empty{color:var(--ink-faint);font-size:13px;margin-top:16px;line-height:1.5}
-  .hidden{display:none!important}
-
-  /* ---- deep search (explicit UFC.com lookup) --------------------------- */
-  .deep{
-    margin-top:16px;background:var(--panel);border:1px solid var(--line);
-    border-radius:10px;padding:14px;
-  }
-  .deep-msg{color:var(--ink-dim);font-size:13px;line-height:1.5;margin-bottom:10px}
-  .deep-btn{
-    width:100%;background:transparent;border:1px solid var(--accent);color:var(--accent-ink);
-    padding:10px 14px;border-radius:8px;font-weight:700;letter-spacing:.04em;
-    cursor:pointer;font-size:13px;
-  }
-  .deep-btn:hover{background:rgba(210,10,10,.08)}
-  .deep-btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
-  .deep-note{color:var(--ink-faint);font-size:11px;line-height:1.5;margin-top:10px}
-  .deep-status{color:var(--ink-dim);font-size:13px;margin-top:10px;line-height:1.5}
-
-  /* ---- fighter card ----------------------------------------------------- */
-  .card{
-    background:var(--panel);border:1px solid var(--line);border-radius:14px;
-    overflow:hidden;min-height:420px;
-  }
-  .card-empty{
-    display:flex;align-items:center;justify-content:center;height:420px;
-    color:var(--ink-faint);text-align:center;padding:40px;line-height:1.6;font-size:14px;
-  }
-
-  .hero{
-    display:grid;grid-template-columns:150px 1fr;gap:20px;
-    padding:24px;border-bottom:1px solid var(--line);
-    background:linear-gradient(180deg,#171c22,#12161b);
-  }
-  .hero img{
-    width:150px;height:190px;object-fit:cover;object-position:top center;
-    border-radius:10px;background:var(--panel-2);border:1px solid var(--line);
-  }
-  .hero-info{align-self:center}
-  .nick{
-    color:var(--accent-ink);font-size:12px;letter-spacing:.16em;text-transform:uppercase;
-    margin-bottom:6px;min-height:14px;
-  }
-  .fname{font-size:30px;font-weight:800;line-height:1.02;letter-spacing:-.01em}
-  .record{
-    margin-top:14px;display:inline-flex;align-items:baseline;gap:8px;
-    background:#0d1014;border:1px solid var(--line);border-radius:8px;padding:8px 12px;
-  }
-  .record .big{font-size:22px;font-weight:800;letter-spacing:.02em}
-  .record .lbl{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint)}
-
-  /* ---- responsive: keep hero + record readable on phones ---------------- */
-  @media (max-width:820px){
-    .hero{grid-template-columns:110px 1fr;gap:14px;padding:18px}
-    .hero img{width:110px;height:150px}
-    .fname{font-size:23px}
-    .record{margin-top:12px;gap:6px;padding:6px 10px;white-space:nowrap}
-    .record .big{font-size:18px}
-  }
-
-  .bio{
-    display:flex;flex-wrap:wrap;gap:22px;padding:16px 24px;border-bottom:1px solid var(--line);
-  }
-  .bio div{display:flex;flex-direction:column;gap:3px}
-  .bio .k{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint)}
-  .bio .v{font-size:15px;font-weight:600}
-
-  .stat-groups{padding:8px 24px 24px}
-  .group{margin-top:18px}
-  .group h3{
-    font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-dim);
-    padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--line);
-    display:flex;align-items:center;gap:8px;
-  }
-  .group h3::before{content:"";width:3px;height:12px;background:var(--accent);border-radius:2px}
-  .stat{
-    display:flex;justify-content:space-between;align-items:baseline;
-    padding:9px 0;border-bottom:1px solid #1a1f26;
-  }
-  .stat:last-child{border-bottom:none}
-  .stat .name{color:var(--ink-dim);font-size:13px}
-  .stat .val{font-size:16px;font-weight:700}
-  .stat .val .u{color:var(--ink-faint);font-size:11px;font-weight:500;margin-left:2px}
-
-  /* ---- display-on-Pi bar ------------------------------------------------ */
-  .display-bar{
-    padding:16px 24px;border-top:1px solid var(--line);
-    display:flex;align-items:center;justify-content:space-between;gap:12px;
-  }
-  .display-bar .msg{color:var(--ink-dim);font-size:13px;line-height:1.4}
-  .display-btn{
-    background:var(--accent);color:#fff;border:none;padding:12px 20px;border-radius:8px;
-    font-weight:700;letter-spacing:.04em;cursor:pointer;font-size:14px;flex:none;
-  }
-  .display-btn:hover{filter:brightness(1.1)}
-  .display-btn:active{transform:translateY(1px)}
-  .display-btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
-  .display-status{color:var(--win);font-size:12px;margin-top:8px}
-
-  /* ---- live mode -------------------------------------------------------- */
-  .live-wrap{max-width:1000px;margin:0 auto;padding:28px 24px 64px}
-  .live-card{
-    background:var(--panel);border:1px solid var(--line);border-radius:14px;
-    overflow:hidden;
-  }
-  .live-head{
-    padding:20px 24px;border-bottom:1px solid var(--line);
-    background:linear-gradient(180deg,#171c22,#12161b);
-    display:flex;align-items:center;gap:12px;
-  }
-  .live-dot{
-    width:10px;height:10px;border-radius:50%;background:var(--ink-faint);flex:none;
-  }
-  .live-dot.on{background:var(--accent);box-shadow:0 0 0 4px rgba(210,10,10,.18)}
-  .live-title{font-size:15px;font-weight:800;letter-spacing:.04em}
-  .live-sub{color:var(--ink-faint);font-size:12px;margin-top:2px}
-  .live-body{padding:24px}
-  .live-status{
-    color:var(--ink-dim);font-size:14px;line-height:1.6;text-align:center;
-    padding:32px 16px;
-  }
-  .bout{
-    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;
-    padding:22px 0;border-bottom:1px solid #1a1f26;
-  }
-  .bout:last-child{border-bottom:none}
-  .bout .f{display:flex;flex-direction:column;gap:4px;min-width:0}
-  .bout .f.right{text-align:right}
-  .bout .f .fn{font-weight:800;font-size:19px;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
-  .bout .f .fmeta{color:var(--ink-dim);font-size:14px}
-  .bout .vs{
-    color:var(--accent-ink);font-weight:800;font-style:italic;font-size:16px;
-    letter-spacing:.06em;flex:none;
-  }
-  .bout .wc{
-    grid-column:1 / -1;display:flex;align-items:center;justify-content:center;gap:10px;
-    color:var(--ink-faint);font-size:11px;letter-spacing:.18em;text-transform:uppercase;margin-top:6px;
-  }
-  .bout-status{
-    display:inline-block;padding:3px 10px;border-radius:5px;
-    background:var(--panel-2);border:1px solid var(--line);
-    font-weight:700;letter-spacing:.1em;
-  }
-  .bout-status.live{background:var(--accent);color:#fff;border-color:var(--accent)}
-  .bout.is-live{background:rgba(210,10,10,.06);margin:0 -24px;padding-left:24px;padding-right:24px}
-  .live-tag{
-    display:inline-block;background:var(--accent);color:#fff;font-size:9px;
-    letter-spacing:.12em;text-transform:uppercase;font-weight:700;
-    padding:2px 7px;border-radius:4px;margin-bottom:4px;
-  }
-
-  footer{
-    text-align:center;color:var(--ink-faint);font-size:11px;line-height:1.6;
-    padding:24px;border-top:1px solid var(--line);
-  }
-  footer a{color:var(--ink-dim)}
+:root {
+  --bg: #0d0e11;
+  --panel: #181a20;
+  --raised: #262932;
+  --line: #333640;
+  --ink: #faf4e9;
+  --muted: #afb2bf;
+  --red: #ff5038;
+  --blue: #8abaff;
+  --green: #9be7b0;
+  --amber: #edc47c;
+  --radius: 8px;
+  --display-font: Impact, "Arial Narrow", "Nimbus Sans Narrow", "Helvetica Neue", sans-serif;
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(ellipse at 85% 0, #84322525, transparent 50%), radial-gradient(ellipse at 0 70%, #26395514, transparent 45%), var(--bg); color: var(--ink); line-height: 1.5; min-height: 100vh; }
+button, input { font: inherit; }
+button { color: inherit; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; opacity: .55; }
+button:focus-visible, a:focus-visible, input:focus-visible, [tabindex="-1"]:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px; }
+a { color: inherit; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.15; }
+img { display: block; }
+svg { width: 20px; height: 20px; flex: none; pointer-events: none; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.muted, .small { color: var(--muted); font-size: 12px; }
+.eyebrow { font-size: 11px; font-weight: 650; color: var(--muted); }
+.mono { font-variant-numeric: tabular-nums; }
+.skip { position: fixed; top: -70px; left: 16px; z-index: 50; padding: 10px; background: var(--ink); color: var(--bg); }
+.skip:not(:focus) { clip-path: inset(50%); }
+.skip:focus { top: 12px; }
+header { border-bottom: 1px solid var(--line); background: #101115e6; position: relative; }
+header::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px; background: linear-gradient(90deg, var(--red), #ff8b66 32%, transparent 75%); }
+.topbar { max-width: 1200px; margin: auto; padding: 0 28px; min-height: 76px; display: flex; gap: 42px; align-items: center; }
+.brand { display: flex; align-items: center; font-size: 23px; font-weight: 900; font-style: italic; letter-spacing: -1.3px; white-space: nowrap; }
+.brand span { color: var(--red); }
+.brand-mark { width: 29px; height: 29px; margin-right: 9px; }
+.tabs { display: flex; align-self: stretch; gap: 26px; }
+.tab { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 14px 2px; font-size: 14px; font-weight: 650; color: var(--muted); }
+.tab[aria-selected=true] { border-bottom-color: var(--red); color: var(--ink); background: linear-gradient(0deg, #ff503812, transparent 70%); }
+.server { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
+.dot.ok { background: var(--green); box-shadow: 0 0 9px #9be7b045; }
+.dot.bad { background: var(--amber); }
+main { max-width: 1200px; margin: auto; padding: 28px 28px 48px; }
+.workspace-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 26px; }
+.workspace-heading h1 { display: flex; align-items: center; gap: 12px; font-family: var(--display-font); font-size: 34px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.3px; }
+.workspace-heading h1::before { content: ''; width: 6px; height: 25px; flex: none; background: var(--red); transform: skewX(-16deg); }
+.device { display: flex; gap: 9px; align-items: center; min-width: 0; color: var(--muted); font-size: 12px; padding: 9px 12px; border: 1px solid var(--line); background: #181a2080; border-radius: 5px; }
+.device svg { width: 17px; height: 17px; }
+.device strong { color: var(--ink); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.layout { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 32px; align-items: start; }
+.sidebar { position: sticky; top: 24px; min-width: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 28px #0002; }
+.search-row { display: flex; gap: 8px; }
+.search-box { position: relative; flex: 1; min-width: 0; }
+.search-box svg { position: absolute; top: 14px; left: 12px; width: 18px; height: 18px; color: var(--muted); }
+input[type=search] { background: #1d1f26; color: var(--ink); border: 1px solid #41444f; border-radius: 5px; padding: 11px 10px 11px 38px; width: 100%; min-width: 0; font-size: 16px; min-height: 46px; }
+input[type=search]:focus { border-color: var(--red); }
+input::placeholder { color: var(--muted); }
+.button { border: 1px solid #424650; background: var(--raised); border-radius: 5px; min-height: 44px; padding: 10px 14px; font-weight: 700; font-size: 13px; display: inline-flex; justify-content: center; align-items: center; gap: 8px; }
+.button:hover:not(:disabled) { background: #30343d; }
+.button.primary { background: linear-gradient(110deg, #ff5038, #ec382f); border-color: #ff7359; color: #fff; box-shadow: 0 4px 18px #ff503825; }
+.button.primary:hover:not(:disabled) { background: #ff634b; box-shadow: 0 4px 22px #ff503845; }
+.button.primary:not(.is-selected)::after { content: '↗'; font-size: 16px; line-height: 1; }
+.button.quiet { background: transparent; }
+.button.small-button { min-height: 44px; padding: 8px 12px; font-size: 12px; }
+.button svg { width: 17px; height: 17px; }
+.full { width: 100%; }
+.status { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.status:empty { display: none; }
+.status.error { color: var(--amber); }
+.results { display: grid; margin-top: 12px; max-height: 430px; overflow: auto; scrollbar-width: thin; }
+.results:empty { margin: 0; }
+.result { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 8px; background: transparent; border: 0; border-bottom: 1px solid var(--line); min-height: 72px; }
+.result:hover { background: var(--panel); }
+.result[aria-pressed=true] { background: linear-gradient(90deg, #ff50381c, #ff503805); box-shadow: inset 3px 0 var(--red); }
+.result img { width: 40px; height: 48px; object-fit: cover; object-position: top; background: var(--raised); border-radius: 5px; }
+.result-name { font-size: 14px; font-weight: 650; display: block; overflow-wrap: anywhere; }
+.result-meta { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; }
+.deep { margin-top: 16px; }
+.deep p { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.collection { margin-top: 24px; }
+.collection-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.collection h2 { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.chips { display: flex; gap: 7px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: transparent; border-radius: 6px; padding: 9px 11px; font-size: 12px; min-height: 44px; }
+.chip:hover { background: var(--panel); }
+.text-button { background: none; border: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 12px; padding: 10px 4px; min-height: 44px; }
+.storage-note { margin-top: 16px; color: var(--amber); font-size: 12px; }
+.content { min-width: 0; }
+.empty { position: relative; overflow: hidden; min-height: 360px; display: flex; flex-direction: column; gap: 24px; align-items: center; justify-content: center; text-align: center; padding: 32px; color: var(--muted); background: radial-gradient(ellipse at 50% 30%, #ff50380f, transparent 65%), repeating-linear-gradient(135deg, transparent, transparent 16px, #ffffff02 16px, #ffffff02 17px), #15161b; }
+.empty::before { content: ''; position: absolute; top: 0; left: 26px; right: 26px; height: 2px; background: linear-gradient(90deg, transparent, var(--red), transparent); opacity: .7; }
+.empty svg { width: 100px; height: 100px; color: var(--red); filter: drop-shadow(0 0 20px #ff503822); }
+.empty p { font-size: 15px; max-width: 290px; color: #c6c3c5; }
+.back-search { display: none; }
+.fighter-card { overflow: hidden; }
+.hero { position: relative; isolation: isolate; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 28px; padding: 28px; border-top: 3px solid var(--red); border-bottom: 1px solid var(--line); background: radial-gradient(ellipse at 5% 0, #9e302b35, transparent 65%), linear-gradient(120deg, #242027, #17191f 75%); }
+.hero::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; right: 6%; width: 36%; background: repeating-linear-gradient(116deg, transparent, transparent 24px, #ffffff03 24px, #ffffff03 26px); pointer-events: none; }
+.hero-watermark { position: absolute; z-index: -1; right: -55px; top: -45px; width: 310px; height: 310px; color: #faf4e908; pointer-events: none; }
+.portrait-frame { position: relative; border-radius: 3px; overflow: hidden; background: radial-gradient(ellipse at 40% 20%, #fa6545, #a12d2c 45%, #3a202a 90%); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+.portrait-frame::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent, transparent 28px, #ffffff0b 28px, #ffffff0b 30px); }
+.portrait { position: relative; width: 100%; height: 235px; object-fit: cover; object-position: top; filter: drop-shadow(4px 4px 12px #0004); }
+.hero-info { align-self: center; min-width: 0; }
+.nickname { font-size: 12px; color: #ff9c7a; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; overflow-wrap: anywhere; }
+.nickname:empty { display: none; }
+.fighter-name { font-family: var(--display-font); font-style: italic; text-transform: uppercase; font-size: clamp(34px, 3.6vw, 48px); font-weight: 900; letter-spacing: -.5px; line-height: .98; margin: 9px 0 18px; overflow-wrap: anywhere; }
+.record { font-size: 31px; font-weight: 800; line-height: 1.2; letter-spacing: -.5px; }
+.record-label { font-size: 10px; letter-spacing: .16em; color: var(--muted); margin: 5px 0 20px; }
+.hero-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.hero-actions .button[aria-pressed=true] { border-color: var(--amber); color: var(--amber); }
+.bio { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 20px 26px; gap: 12px; border-bottom: 1px solid var(--line); background: #ffffff02; }
+.bio dl { margin: 0; }
+.bio dt { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.bio dd { margin: 0; font-size: 18px; font-weight: 750; overflow-wrap: anywhere; }
+.stat-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; padding: 24px 26px; }
+.stat-group h3 { display: flex; align-items: center; gap: 9px; font-family: var(--display-font); font-size: 19px; font-style: italic; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; margin-bottom: 8px; }
+.stat-group h3::before { content: ''; width: 4px; height: 15px; background: var(--red); transform: skewX(-15deg); }
+.stat-group dl { margin: 0; }
+.stat-row { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid #2e313a; font-size: 12px; }
+.stat-row.is-percentage::after { content: ''; position: absolute; left: 0; bottom: -1px; width: var(--stat-fill); height: 2px; background: linear-gradient(90deg, #ff503850, #ff8162); }
+.stat-row:last-child { border: 0; }
+.stat-row dt { color: var(--muted); }
+.stat-row dd { font-size: 20px; font-weight: 750; margin: 0; white-space: nowrap; }
+.footnote { font-size: 11px; color: var(--muted); padding: 0 26px 20px; }
+.display-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; }
+.display-copy { min-width: 0; }
+.display-target { display: block; font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.display-status { font-size: 12px; color: var(--muted); }
+.display-status:empty { display: none; }
+.display-bar .button { flex-shrink: 0; }
+.display-bar .is-selected:disabled { opacity: 1; background: #9be7b00c; color: var(--green); border-color: #9be7b045; box-shadow: none; }
+.compare { margin-top: 16px; overflow: hidden; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 22px; border-bottom: 1px solid var(--line); background: linear-gradient(110deg, #ff503810, transparent 70%); }
+.section-head h2 { font-family: var(--display-font); font-size: 25px; font-weight: 800; font-style: italic; text-transform: uppercase; }
+.table-wrap { overflow: auto; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
+th, td { text-align: left; padding: 12px 20px; border-bottom: 1px solid #2a2d34; vertical-align: top; overflow-wrap: anywhere; }
+thead th { background: #20232a; font-size: 13px; }
+thead th:first-child { width: 34%; color: var(--muted); }
+thead th:nth-child(2) { background: linear-gradient(140deg, #ff50381b, #202127); border-top: 3px solid var(--red); }
+thead th:nth-child(3) { background: linear-gradient(220deg, #8abaff1b, #202127); border-top: 3px solid var(--blue); }
+.comparison-versus { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; margin-bottom: 12px; background: #faf4e9; color: #16171c; clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); font-family: var(--display-font); font-style: italic; font-size: 21px; font-weight: 900; }
+.corner-label { display: block; color: #ff9c7a; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; }
+thead th:nth-child(3) .corner-label { color: var(--blue); }
+.comparison-fighter { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; }
+.comparison-fighter img { width: 44px; height: 56px; object-fit: cover; object-position: top; background: #ff503818; border-radius: 3px; }
+thead th:nth-child(3) .comparison-fighter img { background: #8abaff18; }
+.comparison-fighter-name { font-family: var(--display-font); font-size: 23px; font-weight: 800; font-style: italic; text-transform: uppercase; line-height: 1.1; }
+tbody th { font-weight: 500; color: var(--muted); }
+td { font-variant-numeric: tabular-nums; font-weight: 650; }
+.comparison-edge { background: linear-gradient(90deg, #9be7b010, #9be7b005); box-shadow: inset 2px 0 #9be7b080; }
+.comparison-value { color: var(--green); font-weight: 800; }
+.comparison-delta { display: block; margin-top: 3px; color: var(--green); font-size: 11px; font-weight: 500; }
+table .text-button { display: block; padding-left: 0; }
+.comparison-empty { padding: 20px; color: var(--muted); font-size: 13px; }
+.live-toolbar { display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.check { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); cursor: pointer; min-height: 44px; }
+.check input { width: 18px; height: 18px; accent-color: var(--red); }
+.live-header { padding: 26px; border-top: 3px solid var(--red); border-bottom: 1px solid var(--line); background: repeating-linear-gradient(120deg, transparent, transparent 25px, #ffffff02 25px, #ffffff02 27px), radial-gradient(ellipse at 100% 0, #ff50381a, transparent 70%); }
+.live-header h2 { font-family: var(--display-font); font-size: 36px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.3px; margin: 14px 0 8px; overflow-wrap: anywhere; }
+.live-header p { font-size: 13px; color: var(--muted); }
+.live-header p:empty { display: none; }
+.badge { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 650; padding: 4px 8px; border-radius: 4px; background: var(--raised); color: var(--muted); }
+.badge.live { color: #ffb09c; background: #ff503822; border: 1px solid #ff503845; }
+.badge.warn { color: var(--amber); }
+.event-note { font-size: 12px; color: var(--amber); padding: 14px 26px; border-bottom: 1px solid var(--line); background: #27241e; }
+.bouts { padding: 0 26px; }
+.bout { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); column-gap: 18px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+.bout:last-child { border: 0; }
+.bout-info { grid-column: 1/-1; display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.bout-number { color: var(--red); font-size: 12px; font-weight: 750; }
+.bout-name { font-family: var(--display-font); font-style: italic; text-transform: uppercase; font-size: 24px; font-weight: 800; letter-spacing: -.2px; overflow-wrap: anywhere; }
+.bout-record { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.right { text-align: right; }
+.vs { align-self: center; color: var(--red); font-family: var(--display-font); font-size: 17px; font-style: italic; font-weight: 800; text-align: center; }
+.live-empty { padding: 44px 24px; text-align: center; color: var(--muted); font-size: 14px; }
+.live-footer { padding: 15px 26px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 30; border: 1px solid var(--line); border-radius: 8px; background: #30343d; padding: 12px 18px; font-size: 13px; box-shadow: 0 8px 32px #0008; max-width: calc(100% - 32px); width: max-content; }
+noscript { display: block; padding: 24px; color: var(--amber); }
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: 250px minmax(0, 1fr); gap: 24px; }
+  .hero { grid-template-columns: 130px minmax(0, 1fr); padding: 20px; gap: 20px; }
+  .portrait { height: 200px; }
+  .bio, .stat-columns { padding: 20px; }
+  .stat-columns { gap: 20px; }
+  .footnote { padding: 0 20px 20px; }
+}
+@media (max-width: 760px) {
+  .topbar { padding: 16px 18px 0; min-height: 0; gap: 16px; flex-wrap: wrap; }
+  .brand { font-size: 22px; }
+  .server { font-size: 11px; }
+  .tabs { width: 100%; order: 3; gap: 24px; }
+  .tab { min-height: 48px; padding: 10px 2px 14px; }
+  main { padding: 20px 16px 36px; }
+  body.has-selection main { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
+  .workspace-heading { margin-bottom: 18px; align-items: flex-start; gap: 12px; }
+  .workspace-heading h1 { font-size: 29px; gap: 9px; }
+  .workspace-heading h1::before { height: 22px; width: 5px; }
+  .device { max-width: 60%; font-size: 11px; flex-wrap: wrap; gap: 3px 6px; justify-content: flex-end; text-align: right; padding: 0; border: 0; background: transparent; }
+  .device strong { font-size: 11px; }
+  .device svg { display: none; }
+  .layout { grid-template-columns: 1fr; gap: 20px; }
+  .sidebar { position: static; }
+  .results { max-height: 228px; }
+  .collection { margin-top: 16px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 3px; scrollbar-width: thin; }
+  .chip { white-space: nowrap; flex-shrink: 0; }
+  .empty { min-height: 220px; padding: 26px; gap: 16px; }
+  .empty svg { width: 76px; height: 76px; }
+  .back-search { display: inline-flex; margin: 0 0 12px; min-height: 44px; }
+  .fighter-card { scroll-margin-top: 16px; }
+  .hero { grid-template-columns: 112px minmax(0, 1fr); gap: 16px; padding: 18px; }
+  .portrait { height: 190px; }
+  .fighter-name { font-size: 34px; letter-spacing: -.3px; }
+  .hero-watermark { width: 230px; height: 230px; right: -50px; top: -30px; }
+  .nickname { font-size: 11px; }
+  .record { font-size: 26px; }
+  .record-label { margin-bottom: 12px; }
+  .hero-actions { gap: 6px; }
+  .hero-actions .button { padding: 8px 10px; }
+  .bio { padding: 18px; gap: 8px; }
+  .bio dt { font-size: 11px; }
+  .bio dd { font-size: 14px; }
+  .stat-columns { padding: 20px 18px; gap: 20px; }
+  .stat-row { flex-wrap: wrap; gap: 3px 8px; font-size: 12px; }
+  .stat-row dd { margin-left: auto; font-size: 18px; }
+  .footnote { padding: 0 18px 18px; }
+  .display-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: #16181f; border-top: 1px solid #5e3836; box-shadow: 0 -8px 24px #0005; gap: 12px; }
+  .display-bar .button { min-height: 48px; }
+  .display-target { font-size: 13px; }
+  .display-status { font-size: 11px; }
+  .has-selection .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .section-head { padding: 10px 16px; }
+  th, td { padding: 10px; font-size: 12px; }
+  thead th { font-size: 12px; }
+  .comparison-fighter { grid-template-columns: 1fr; gap: 7px; }
+  .comparison-fighter img { width: 34px; height: 44px; }
+  .comparison-fighter-name { font-size: 19px; }
+  .corner-label { font-size: 8px; letter-spacing: .06em; }
+  .live-header { padding: 20px; }
+  .live-header h2 { font-size: 30px; }
+  .bouts { padding: 0 18px; }
+  .bout { column-gap: 10px; }
+  .bout-name { font-size: 22px; }
+  .event-note, .live-footer { padding: 14px 20px; }
+}
+@media (max-width: 480px) {
+  .stat-columns { grid-template-columns: 1fr; gap: 24px; }
+}
+@media (max-width: 380px) {
+  .hero { grid-template-columns: 90px minmax(0, 1fr); gap: 12px; padding: 16px; }
+  .portrait { height: 185px; }
+  .fighter-name { font-size: 29px; }
+  .workspace-heading h1 { font-size: 26px; }
+  .hero-actions { flex-direction: column; align-items: flex-start; }
+  .bio { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .stat-columns { grid-template-columns: 1fr; }
+  .device { max-width: 60%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background .15s, border-color .15s, box-shadow .15s; }
+  .fighter-card { animation: card-in .22s ease-out; }
+  @keyframes card-in { from { opacity: .5; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+}
 </style>
 </head>
 <body>
-  <header>
-    <div class="brand">Punch<b>Card</b></div>
-    <div class="brand-sub">UFC fighter database</div>
-    <div class="mode-toggle">
-      <button id="modeShowcase" class="active">Showcase</button>
-      <button id="modeLive">Live</button>
-    </div>
-  </header>
-
-  <!-- ===== SHOWCASE MODE ===== -->
-  <div id="showcaseView" class="wrap">
-    <!-- search -------------------------------------------------------- -->
-    <div class="search-panel">
-      <div class="eyebrow">Find a fighter</div>
-      <div class="search-row">
-        <input id="q" type="text" placeholder="Search by name…" autocomplete="off">
-        <button id="go">Search</button>
-      </div>
-      <div id="results" class="results"></div>
-      <div id="hint" class="hint">Type a fighter's name and hit search. Pick a result to load their card.</div>
-      <div id="deep" class="deep hidden">
-        <div class="deep-msg">No fighter by that name in the local database.</div>
-        <button id="deepBtn" class="deep-btn">Look up on UFC.com</button>
-        <div class="deep-note">Only finds correctly-spelled fighters not yet cached — it won't fix typos.</div>
-        <div id="deepStatus" class="deep-status"></div>
-      </div>
-    </div>
-
-    <!-- card ---------------------------------------------------------- -->
-    <div id="card" class="card">
-      <div class="card-empty">No fighter selected.<br>Search on the left and choose a result.</div>
-    </div>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="topbar">
+  <div><div class="brand"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" style="color:var(--red)" d="M9 1h14l8 8v14l-8 8H9l-8-8V9z"/><path fill="#faf4e9" d="m12 8 4 0-5 16H7zm9 0h4l-5 16h-4z"/></svg>PUNCH<span>CARD</span></div></div>
+  <div class="tabs" role="tablist" aria-label="Dashboard views"><button class="tab" id="tab-fighters" role="tab" aria-selected="true" aria-controls="fighters-view">Fighters</button><button class="tab" id="tab-live" role="tab" aria-selected="false" aria-controls="live-view" tabindex="-1">Fight night</button></div>
+  <div class="server" role="status"><span class="dot" id="server-dot"></span><span id="server-label">Connecting…</span></div>
+</div></header>
+<noscript>Enable JavaScript to search fighters and control the display.</noscript>
+<main id="main">
+<section id="fighters-view" role="tabpanel" aria-labelledby="tab-fighters">
+  <div class="workspace-heading"><h1>Fighters</h1>
+    <div class="device"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M8 21h8M12 16v5"/></svg><span>Selected for Pi:</span><strong id="current-selection">Checking…</strong></div>
   </div>
-
-  <!-- ===== LIVE MODE ===== -->
-  <div id="liveView" class="live-wrap hidden">
-    <div class="live-card">
-      <div class="live-head">
-        <span id="liveDot" class="live-dot"></span>
-        <div>
-          <div id="liveTitle" class="live-title">Checking for a live event…</div>
-          <div id="liveSub" class="live-sub"></div>
-        </div>
-        <button id="liveRefresh" class="display-btn" style="margin-left:auto;padding:10px 16px;font-size:13px">Refresh</button>
-      </div>
-      <div class="live-body">
-        <div id="liveContent">
-          <div class="live-status">Loading event status…</div>
-        </div>
-      </div>
-      <div class="display-bar">
-        <div>
-          <div class="msg">Send the live fight tracker to the Pi display?</div>
-          <div id="liveDisplayStatus" class="display-status"></div>
-        </div>
-        <button id="liveDisplayBtn" class="display-btn">Display live on Pi</button>
-      </div>
-    </div>
-  </div>
-
-  <footer>
-    PunchCard &middot; personal project &middot; stats scraped from public sources<br>
-    The web dashboard was AI-generated to spec; the backend, scraping, database and Pi client are my own work.
-  </footer>
-
+  <div class="layout"><aside class="sidebar" aria-label="Find fighters">
+    <section class="search-panel"><form id="search-form" role="search"><label class="sr-only" for="query">Search fighters</label><div class="search-row"><div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="query" type="search" placeholder="Search fighters" autocomplete="off" autocapitalize="words" enterkeyhint="search" maxlength="100" aria-describedby="search-status"></div><button class="button" type="submit">Search</button></div></form>
+    <p class="status" id="search-status" role="status"></p><div class="results" id="results" aria-label="Search results"></div>
+    <div class="deep" id="deep" hidden><button class="button full" id="deep-button">Search UFCStats</button><p class="status" id="deep-status" role="status"></p></div></section>
+    <section class="collection" id="favorites-section" hidden><div class="collection-head"><h2>Favorites</h2></div><div class="chips" id="favorites"></div></section>
+    <section class="collection" id="recent-section" hidden><div class="collection-head"><h2>Recently viewed</h2><button class="text-button" id="clear-recent">Clear</button></div><div class="chips" id="recent"></div></section>
+    <p class="storage-note" id="storage-note" role="status" hidden></p>
+  </aside><div class="content">
+    <button class="button quiet back-search" id="back-search" hidden>← Back to search</button>
+    <div id="fighter-card" class="panel empty"><svg viewBox="0 0 120 120" fill="none" stroke="currentColor" aria-hidden="true"><path opacity=".2" d="M35 2h50l33 33v50l-33 33H35L2 85V35z"/><path opacity=".7" stroke-width="2" d="M40 14h40l26 26v40l-26 26H40L14 80V40z"/><path opacity=".25" d="m40 14-5-12m45 12 5-12m21 38 12-5m-12 45 12 5m-38 21 5 12m-45-12-5 12M14 80 2 85m12-45L2 35"/><circle cx="55" cy="55" r="15" stroke-width="3"/><path d="m67 67 16 16" stroke-width="3"/></svg><p>Search for a fighter to view their stats.</p></div>
+    <div class="display-bar" id="display-actions" hidden><div class="display-copy"><span class="display-target" id="display-target"></span><p class="display-status" id="display-status" role="status"></p></div><button class="button primary" data-action="display">Display on Pi</button></div>
+    <section id="compare" class="panel compare" aria-label="Fighter comparison" hidden></section>
+  </div></div>
+</section>
+<section id="live-view" role="tabpanel" aria-labelledby="tab-live" hidden>
+  <div class="workspace-heading"><h1>Fight night</h1></div>
+  <div class="live-toolbar"><div><label class="check"><input type="checkbox" id="spoilers" title="Hides bouts marked complete, or the whole card when the event is complete.">Hide completed bouts</label></div><button class="button" id="live-refresh">Refresh card</button></div>
+  <article class="panel"><div class="live-header"><div><span class="badge" id="event-badge">Checking event</span><h2 id="event-title">Loading card…</h2><p id="event-meta"></p></div></div><div id="event-note" class="event-note" role="status" hidden></div><div id="bouts" class="bouts"><p class="live-empty">Loading event details…</p></div><div class="live-footer"><span id="event-updated">Waiting for an update.</span></div></article>
+</section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
 <script>
-/* ---------------------------------------------------------------------------
-   All API calls are RELATIVE ("/fighters", "/fighter", "/images/..").
-   That means they hit whatever host served this page — so it works on the
-   server machine, over the LAN from a phone, and over Tailscale, with no
-   hardcoded IPs.
---------------------------------------------------------------------------- */
-
-const IMG = id => `/images/${id}.png`;
-const DEFAULT_IMG = "/images/default.png";
-const onImgError = "this.onerror=null;this.src='" + DEFAULT_IMG + "'";
-
-const qEl       = document.getElementById("q");
-const goEl      = document.getElementById("go");
-const resultsEl = document.getElementById("results");
-const hintEl    = document.getElementById("hint");
-const cardEl    = document.getElementById("card");
-
-let activeId = null;
-
-/* deep search (explicit UFC.com lookup) ----------------------------------- */
-const deepEl       = document.getElementById("deep");
-const deepBtnEl    = document.getElementById("deepBtn");
-const deepStatusEl = document.getElementById("deepStatus");
-
-const DEEP_COOLDOWN_MS = 30000;   // 30s between deep searches
-const DEEP_MAX_PER_SESSION = 5;   // polite gate so a demo crowd can't hammer the scraper
-let deepLastUsed = 0;
-let deepCount = 0;
-
-/* format helpers ---------------------------------------------------------- */
-function record(f){
-  // wins-losses-draws, plus NC only when present
-  let r = `${f.wins}-${f.losses}-${f.draws}`;
-  if (f.nocontest && f.nocontest > 0) r += ` (${f.nocontest} NC)`;
-  return r;
+'use strict';
+// Single-file dashboard for the existing Flask routes. No external scripts or CSS.
+// Preview uses /fighters results; /fighter is intentionally avoided because it changes the Pi selection.
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const validId = id => typeof id === 'string' && /^[a-f0-9]{16}$/i.test(id);
+const missing = value => value === null || value === undefined || value === '';
+const val = value => missing(value) ? 'N/A' : String(value);
+const metric = (value, unit='') => missing(value) ? 'N/A' : `${value}${unit}`;
+const record = f => [f.wins,f.losses,f.draws].some(missing) ? 'N/A' : `${f.wins}–${f.losses}–${f.draws}${Number(f.nocontest)>0 ? ` (${f.nocontest} NC)` : ''}`;
+const height = v => missing(v) ? 'N/A' : `${Math.floor(Number(v)/12)}′ ${Number(v)%12}″`;
+function dateLabel(value){
+  if(!value) return '';
+  const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+  const d = plain ? new Date(+plain[1],+plain[2]-1,+plain[3]) : new Date(value);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
 }
-function heightStr(inches){
-  if (inches === null || inches === undefined || inches === "") return "N/A";
-  const ft = Math.floor(inches / 12);
-  const inch = inches % 12;
-  return `${ft}'${inch}"`;
+function age(dob){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob)); if(!m) return 'N/A';
+  const now=new Date(); return String(now.getFullYear()-Number(m[1])-((now.getMonth()+1<+m[2] || (now.getMonth()+1===+m[2] && now.getDate()<+m[3]))?1:0));
 }
-function na(v){
-  return (v === null || v === undefined || v === "" ) ? "N/A" : v;
-}
-function formatDob(iso){
-  if (!iso) return "N/A";
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return iso;                     // leave anything unexpected as-is
-  const months = ["January","February","March","April","May","June","July",
-                  "August","September","October","November","December"];
-  const month = months[parseInt(m[2],10) - 1];
-  return `${month} ${parseInt(m[3],10)}, ${m[1]}`;
-}
-function formatDate(iso){
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-}
-function esc(s){
-  // plain-text escape — never inject raw strings as HTML
-  return String(s).replace(/[&<>"']/g, c => (
-    {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]
-  ));
-}
-
-/* search ------------------------------------------------------------------ */
-async function search(){
-  const term = qEl.value.trim();
-  if (!term){ return; }
-  hideDeep();
-  hintEl.textContent = "Searching…";
-  resultsEl.innerHTML = "";
+const imageUrl = id => validId(id) ? `/images/${encodeURIComponent(id)}.png` : '/images/default.png';
+document.addEventListener('error', event => {const img=event.target;if(img instanceof HTMLImageElement){if(!img.dataset.fallback){img.dataset.fallback='1';img.src='/images/default.png';}else{img.style.visibility='hidden';}}},true);
+function readSaved(key,fallback){try{const raw=localStorage.getItem(`punchcard.${key}`);return raw?JSON.parse(raw):fallback;}catch{return fallback;}}
+function save(key,value){try{localStorage.setItem(`punchcard.${key}`,JSON.stringify(value));}catch{$('storage-note').hidden=false;$('storage-note').textContent='Storage unavailable. Favorites will last for this visit.';}}
+function cleanSaved(value){return Array.isArray(value)?value.filter(f=>f&&validId(f.fighterid)&&typeof f.name==='string').slice(0,30).map(f=>({fighterid:f.fighterid,name:f.name})):[];}
+let favorites=cleanSaved(readSaved('favorites',[])), recent=cleanSaved(readSaved('recent',[]));
+let fighters=new Map(), selected=null, comparison=[], searchVersion=0, selectVersion=0, searchAbort=null, searchTimer=null, searching=false, selectionBusy=false, displayBusy=false;
+let view='fighters', liveBusy=false, eventData=null, lastReceived=null, liveFailure=false, toastTimer=null, currentId=null, currentBusy=false, displayFeedback=null;
+let deepBusy=false,deepVersion=0, deepCount=0;
+const savedCooldown=Number(readSaved('deep-until',0));
+let deepUntil=Number.isFinite(savedCooldown)?Math.min(savedCooldown,Date.now()+30000):0;
+function notify(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4000);}
+function serverState(ok){$('server-dot').className=`dot ${ok?'ok':'bad'}`;$('server-label').textContent=ok?'Online':'Offline';}
+async function api(url,{timeout=12000,signal}={}){
+  const control=new AbortController();const abort=()=>control.abort();
+  if(signal){if(signal.aborted)control.abort();else signal.addEventListener('abort',abort,{once:true});}
+  const timer=setTimeout(abort,timeout);
   try{
-    const res = await fetch(`/fighters?name=${encodeURIComponent(term)}`);
-    if (!res.ok) throw new Error(res.status);
-    let data = await res.json();
-    // tolerate either a list or a single object coming back
-    if (!Array.isArray(data)) data = data ? [data] : [];
-    renderResults(data);
-  }catch(err){
-    hintEl.textContent = "Couldn't reach the server. Is the backend running?";
-  }
+    const response=await fetch(url,{signal:control.signal,cache:'no-store',headers:{Accept:'application/json'}});
+    const payload=await response.json().catch(()=>null);
+    if(!response.ok){const error=new Error('Request failed');error.status=response.status;error.payload=payload;const retry=Number(response.headers.get('Retry-After'));error.retryAfter=Number.isFinite(retry)?Math.min(Math.max(retry,0),300):0;throw error;}
+    if(payload===null&&url!=='/upcoming')throw new Error('Unexpected response');
+    return payload;
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
-
+function fighterList(data){
+  if(!Array.isArray(data))throw new Error('Unexpected search response');
+  return data.filter(f=>f&&validId(f.fighterid)&&typeof f.name==='string');
+}
+function remember(list){list.forEach(f=>fighters.set(f.fighterid,f));renderCurrent();}
+function setSearchStatus(message,error=false){$('search-status').textContent=message;$('search-status').className=`status${error?' error':''}`;}
+function renderCollections(){
+  for(const [id,list] of [['favorites',favorites],['recent',recent]]){
+    $(id+'-section').hidden=!list.length;
+    $(id).innerHTML=list.map(f=>`<button class="chip" data-open="${esc(f.fighterid)}">${esc(f.name)}</button>`).join('');
+  }
+  $('clear-recent').hidden=!recent.length;
+}
 function renderResults(list){
-  resultsEl.innerHTML = "";
-  if (!list.length){
-    hintEl.textContent = "No fighters matched that name in the local database.";
-    showDeep();
-    return;
-  }
-  hideDeep();
-  hintEl.textContent = `${list.length} result${list.length>1?"s":""}.`;
-  for (const f of list){
-    const btn = document.createElement("button");
-    btn.className = "result" + (f.fighterid === activeId ? " active" : "");
-    const nick = f.nickname ? `“${esc(f.nickname)}” · ` : "";
-    btn.innerHTML = `
-      <img src="${IMG(f.fighterid)}" onerror="${onImgError}" alt="">
-      <span>
-        <div class="r-name">${esc(f.name)}</div>
-        <div class="r-meta">${nick}<span class="rec">${esc(record(f))}</span></div>
-      </span>`;
-    btn.addEventListener("click", () => selectFighter(f.fighterid, btn));
-    resultsEl.appendChild(btn);
-  }
+  remember(list);
+  $('results').innerHTML=list.map(f=>`<button class="result" data-open="${esc(f.fighterid)}" aria-pressed="${selected?.fighterid===f.fighterid}"><img src="${imageUrl(f.fighterid)}" alt="" loading="lazy"><span><span class="result-name">${esc(f.name)}</span><span class="result-meta">${esc(record(f))}${f.nickname?` · ${esc(f.nickname)}`:''}</span></span></button>`).join('');
+  $('deep').hidden=list.length>0;
 }
-
-/* deep search — explicit UFC.com lookup ----------------------------------- */
-function showDeep(){
-  deepEl.classList.remove("hidden");
-  deepStatusEl.textContent = "";
-  updateDeepBtn();
+async function search(){
+  clearTimeout(searchTimer);const term=$('query').value.trim();const version=++searchVersion;
+  deepVersion++;searchAbort?.abort();searchAbort=new AbortController();$('deep').hidden=true;$('deep-status').textContent='';
+  if(!term){$('results').innerHTML='';$('results').removeAttribute('aria-busy');setSearchStatus('');searching=false;return;}
+  searching=true;$('results').setAttribute('aria-busy','true');setSearchStatus('Searching…');
+  try{const list=fighterList(await api(`/fighters?name=${encodeURIComponent(term)}`,{signal:searchAbort.signal}));if(version!==searchVersion)return;renderResults(list);setSearchStatus(list.length?`${list.length} ${list.length===1?'fighter':'fighters'}`:'No matches. Try a full name or search UFCStats.');}
+  catch(error){if(version!==searchVersion)return;if(!searchAbort.signal.aborted)setSearchStatus('Search unavailable. Try again.',true);}
+  finally{if(version===searchVersion){searching=false;$('results').removeAttribute('aria-busy');}}
 }
-function hideDeep(){
-  deepEl.classList.add("hidden");
-}
-function updateDeepBtn(){
-  const now = Date.now();
-  const cooling = now < deepLastUsed + DEEP_COOLDOWN_MS;
-  const capped = deepCount >= DEEP_MAX_PER_SESSION;
-  deepBtnEl.disabled = cooling || capped;
-  if (capped){
-    deepStatusEl.textContent = "Deep search limit reached for this session.";
-  } else if (cooling){
-    const secs = Math.ceil((deepLastUsed + DEEP_COOLDOWN_MS - now) / 1000);
-    deepStatusEl.textContent = `Try again in ${secs}s.`;
-  } else {
-    deepStatusEl.textContent = "";
-  }
+function updateDeepButton(){
+  const seconds=Math.max(0,Math.ceil((deepUntil-Date.now())/1000));
+  $('deep-button').disabled=deepBusy||seconds>0||deepCount>=5;
+  $('deep-button').textContent=deepBusy?'Searching UFCStats…':seconds>0?`Try again in ${seconds}s`:deepCount>=5?'Search limit reached for this visit':'Search UFCStats';
 }
 async function deepSearch(){
-  const term = qEl.value.trim();
-  if (!term || deepBtnEl.disabled) return;
-  deepBtnEl.disabled = true;
-  deepStatusEl.textContent = "Searching UFC.com… (few seconds)";
+  const term=$('query').value.trim();if(!term||deepBusy||Date.now()<deepUntil||deepCount>=5)return;
+  const version=++deepVersion;deepBusy=true;deepCount++;deepUntil=Date.now()+30000;save('deep-until',deepUntil);updateDeepButton();$('deep-status').textContent='Looking up the full name…';
   try{
-    const res = await fetch(`/fighters/deep?name=${encodeURIComponent(term)}`);
-    if (res.status === 404){
-      // deep miss — no fighter by that name on UFC.com
-      deepLastUsed = Date.now();
-      deepCount++;
-      deepStatusEl.textContent = "No fighter by that name on UFC.com — check spelling.";
-      updateDeepBtn();
-      return;
-    }
-    if (!res.ok) throw new Error(res.status);
-    let data = await res.json();
-    if (!Array.isArray(data)) data = data ? [data] : [];
-    // successful round-trip — now it counts against the cooldown/cap
-    deepLastUsed = Date.now();
-    deepCount++;
-    if (data.length){
-      // deep hit — fighter cached, show it
-      hideDeep();
-      renderResults(data);
-    } else {
-      // deep miss
-      deepStatusEl.textContent = "No fighter by that name on UFC.com — check spelling.";
-    }
-  }catch(err){
-    // transient failure — don't burn the cooldown/cap
-    deepStatusEl.textContent = "Couldn't reach the server. Is the backend running?";
+    const data=await api(`/fighters/deep?name=${encodeURIComponent(term)}`,{timeout:90000});
+    if(version!==deepVersion||term!==$('query').value.trim())return;
+    if(data&& !Array.isArray(data) && (data.error||data.success===false))throw new Error('Source unavailable');
+    const list=fighterList(data);renderResults(list);
+    if(list.length){setSearchStatus(`${list.length} ${list.length===1?'fighter':'fighters'}`);notify('Profile found.');}
+    else{$('deep-status').textContent='No profile returned. Check the full name or try later.';}
+  }catch(error){if(version!==deepVersion)return;
+    if(error.status===429){deepUntil=Date.now()+Math.max(error.retryAfter||30,1)*1000;save('deep-until',deepUntil);$('deep-status').textContent='Too many searches. Try again shortly.';}
+    else{$('deep-status').textContent='Lookup unavailable. Try again later.';deepCount=Math.max(0,deepCount-1);}
+  }finally{deepBusy=false;updateDeepButton();}
+}
+async function openFighter(id){
+  if(!validId(id))return;const version=++selectVersion;
+  let f=fighters.get(id);
+  if(!f){
+    const entry=[...favorites,...recent].find(x=>x.fighterid===id);if(!entry)return;
+    selectionBusy=true;notify(`Loading ${entry.name}…`);
+    try{const list=fighterList(await api(`/fighters?name=${encodeURIComponent(entry.name)}`));if(version!==selectVersion)return;remember(list);f=list.find(x=>x.fighterid===id);if(!f){notify('That saved fighter is no longer in this database. Try a new search.');return;}}
+    catch{if(version===selectVersion)notify('Could not load this fighter. Please try again.');return;}
+    finally{if(version===selectVersion)selectionBusy=false;}
   }
-  updateDeepBtn();
+  if(version!==selectVersion)return;selected=f;displayFeedback=null;
+  recent=[{fighterid:f.fighterid,name:f.name},...recent.filter(x=>x.fighterid!==id)].slice(0,6);save('recent',recent);renderCollections();renderCard();
+  document.querySelectorAll('.result').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.open===id)));
+  if(matchMedia('(max-width:760px)').matches){$('query').blur();$('fighter-heading').focus({preventScroll:true});$('fighter-card').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});}
 }
-
-/* load one fighter -------------------------------------------------------- */
-async function selectFighter(id, btn){
-  activeId = id;
-  document.querySelectorAll(".result").forEach(r => r.classList.remove("active"));
-  if (btn) btn.classList.add("active");
-  cardEl.innerHTML = `<div class="card-empty">Loading…</div>`;
-  try{
-    const res = await fetch(`/fighter?id=${encodeURIComponent(id)}`);
-    if (!res.ok) throw new Error(res.status);
-    const f = await res.json();
-    renderCard(f);
-  }catch(err){
-    cardEl.innerHTML = `<div class="card-empty">Couldn't load that fighter.<br>The backend may be unreachable.</div>`;
+function statRow(label,value){
+  const percent=typeof value==='string'&&/^(\d+(?:\.\d+)?)%$/.exec(value);
+  const fill=percent?Number(percent[1]):null;
+  const hasMeter=fill!==null&&fill>=0&&fill<=100;
+  return `<div class="stat-row${hasMeter?' is-percentage':''}"${hasMeter?` style="--stat-fill:${fill}%"`:''}><dt>${esc(label)}</dt><dd class="mono">${esc(value)}</dd></div>`;
+}
+function renderCard(){
+  if(!selected)return;const focusedAction=$('fighter-card').contains(document.activeElement)?document.activeElement.dataset.action:null;const f=selected;const favorite=favorites.some(x=>x.fighterid===f.fighterid);const compared=comparison.some(x=>x.fighterid===f.fighterid);
+  $('fighter-card').className='panel fighter-card';$('back-search').hidden=false;updateDisplayAction();
+  $('fighter-card').innerHTML=`<div class="hero"><svg class="hero-watermark" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M60 3h80l57 57v80l-57 57H60L3 140V60z"/><path d="M68 23h64l45 45v64l-45 45H68l-45-45V68z"/></svg><div class="portrait-frame"><img class="portrait" src="${imageUrl(f.fighterid)}" alt="Portrait of ${esc(f.name)}"></div><div class="hero-info"><p class="nickname">${f.nickname?`“${esc(f.nickname)}”`:''}</p><h2 class="fighter-name" id="fighter-heading" tabindex="-1">${esc(f.name)}</h2><p class="record mono">${esc(record(f))}</p><p class="record-label">W · L · D</p><div class="hero-actions"><button class="button quiet small-button" data-action="favorite" aria-pressed="${favorite}">${favorite?'★ Favorited':'☆ Favorite'}</button><button class="button quiet small-button" data-action="compare" aria-pressed="${compared}">${compared?'✓ Comparing':'+ Compare'}</button></div></div></div>
+    <div class="bio"><dl><dt>Age</dt><dd>${esc(age(f.dob))}</dd></dl><dl><dt>Height</dt><dd>${esc(height(f.height))}</dd></dl><dl><dt>Reach</dt><dd>${esc(metric(f.reach,'″'))}</dd></dl><dl><dt>Stance</dt><dd>${esc(val(f.stance))}</dd></dl></div>
+    <div class="stat-columns"><section class="stat-group"><h3>Striking</h3><dl>${statRow('Sig. strikes / min',metric(f.SLpM))}${statRow('Strike accuracy',metric(f.StrAcc,'%'))}${statRow('Absorbed / min',metric(f.SApM))}${statRow('Strike defense',metric(f.StrDef,'%'))}</dl></section><section class="stat-group"><h3>Grappling</h3><dl>${statRow('Takedowns / 15 min',metric(f.TdAvg))}${statRow('Takedown accuracy',metric(f.TdAcc,'%'))}${statRow('Takedown defense',metric(f.TdDef,'%'))}${statRow('Sub. attempts / 15 min',metric(f.SubAvg))}</dl></section></div>
+    <p class="footnote">${esc([!missing(f.weight)?`Listed weight: ${f.weight} lb`:null,f.lastfight?`Last fight: ${dateLabel(f.lastfight)||'unknown'}`:null,f.lastChecked?`Stats checked: ${dateLabel(f.lastChecked)||'unknown'}`:'Update date unavailable'].filter(Boolean).join(' · '))}</p>`;
+  if(focusedAction){const target=$('fighter-card').querySelector(`[data-action="${focusedAction}"]`);if(target&&!target.disabled)target.focus({preventScroll:true});}
+}
+function toggleFavorite(){
+  const f=selected;if(!f)return;const exists=favorites.some(x=>x.fighterid===f.fighterid);
+  if(!exists&&favorites.length>=30){notify('You have 30 favorites. Remove one before adding another.');return;}
+  favorites=exists?favorites.filter(x=>x.fighterid!==f.fighterid):[...favorites,{fighterid:f.fighterid,name:f.name}];save('favorites',favorites);renderCollections();renderCard();notify(exists?'Removed from favorites.':'Saved to favorites.');
+}
+function toggleCompare(){
+  if(!selected)return;const id=selected.fighterid;
+  if(comparison.some(f=>f.fighterid===id))comparison=comparison.filter(f=>f.fighterid!==id);
+  else{if(comparison.length===2){notify('Remove a fighter from the comparison before adding another.');$('compare').scrollIntoView({block:'nearest'});return;}comparison.push({...selected});}
+  renderComparison();renderCard();
+}
+function comparisonNumber(value){
+  if(missing(value)||typeof value==='boolean'||typeof value==='object'||(typeof value==='string'&&!value.trim()))return null;
+  const number=Number(value);
+  return Number.isFinite(number)&&number>=0?number:null;
+}
+function comparisonRow([label,format,key,direction='higher',unit='',spokenUnit='']){
+  const values=key?comparison.map(f=>comparisonNumber(f[key])):[];
+  let leader=-1;
+  if(values.length===2&&values.every(v=>v!==null)&&values[0]!==values[1]){
+    leader=(direction==='lower'?values[0]<values[1]:values[0]>values[1])?0:1;
   }
+  const difference=leader<0?'':Math.abs(values[0]-values[1]).toLocaleString(undefined,{maximumSignificantDigits:3});
+  return `<tr><th scope="row">${esc(label)}</th>${comparison.map((f,index)=>{
+    const value=esc(format(f));
+    if(index!==leader)return `<td>${value}</td>`;
+    const description=`${difference}${spokenUnit?' '+spokenUnit:''} ${direction}`;
+    return `<td class="comparison-edge"><strong class="comparison-value">${value}</strong><span class="comparison-delta" title="${esc(description)}"><span aria-hidden="true">${direction==='lower'?'−':'+'}${esc(difference)}${esc(unit)}</span><span class="sr-only">${esc(description)}</span></span></td>`;
+  }).join('')}</tr>`;
 }
-
-function statRow(name, val, unit){
-  const v = (val === null || val === undefined || val === "") ? "N/A" : val;
-  const u = unit && v !== "N/A" ? `<span class="u">${unit}</span>` : "";
-  return `<div class="stat"><span class="name">${name}</span>
-            <span class="val mono">${esc(v)}${u}</span></div>`;
+function renderComparison(){
+  $('compare').hidden=!comparison.length;if(!comparison.length)return;
+  let body='';
+  if(comparison.length===1)body=`<p class="comparison-empty">Choose a second fighter to compare with ${esc(comparison[0].name)}.</p>`;
+  else{
+    const rows=[
+      ['Record',record],
+      ['Age',f=>age(f.dob)],
+      ['Height',f=>height(f.height),'height','higher','″','inches'],
+      ['Listed weight',f=>metric(f.weight,' lb')],
+      ['Reach',f=>metric(f.reach,'″'),'reach','higher','″','inches'],
+      ['Stance',f=>val(f.stance)],
+      ['Sig. strikes / min',f=>metric(f.SLpM),'SLpM'],
+      ['Strike accuracy',f=>metric(f.StrAcc,'%'),'StrAcc','higher',' pp','percentage points'],
+      ['Absorbed / min',f=>metric(f.SApM),'SApM','lower'],
+      ['Strike defense',f=>metric(f.StrDef,'%'),'StrDef','higher',' pp','percentage points'],
+      ['Takedowns / 15 min',f=>metric(f.TdAvg),'TdAvg'],
+      ['Takedown accuracy',f=>metric(f.TdAcc,'%'),'TdAcc','higher',' pp','percentage points'],
+      ['Takedown defense',f=>metric(f.TdDef,'%'),'TdDef','higher',' pp','percentage points'],
+      ['Sub. attempts / 15 min',f=>metric(f.SubAvg),'SubAvg'],
+      ['Stats checked',f=>dateLabel(f.lastChecked)||'Unknown']
+    ];
+    body=`<div class="table-wrap"><table><caption class="sr-only">Career statistics. Highlighted values show the higher stat, or fewer strikes absorbed per minute. Callouts show the difference.</caption><thead><tr><th scope="col"><span class="comparison-versus" aria-hidden="true">VS</span>Career stats</th>${comparison.map((f,index)=>`<th scope="col"><span class="corner-label" aria-hidden="true">${index===0?'Red':'Blue'} corner</span><div class="comparison-fighter"><img src="${imageUrl(f.fighterid)}" alt="" loading="lazy"><span class="comparison-fighter-name">${esc(f.name)}</span></div><button class="text-button" data-remove-compare="${esc(f.fighterid)}" aria-label="Remove ${esc(f.name)} from comparison">Remove</button></th>`).join('')}</tr></thead><tbody>${rows.map(comparisonRow).join('')}</tbody></table></div>`;
+  }
+  $('compare').innerHTML=`<div class="section-head"><h2>Compare fighters</h2><button class="button quiet small-button" data-action="clear-compare">Clear</button></div>${body}`;
 }
-
-function renderCard(f){
-  const nick = f.nickname ? esc(f.nickname) : "";
-  cardEl.innerHTML = `
-    <div class="hero">
-      <img src="${IMG(f.fighterid)}" onerror="${onImgError}" alt="${esc(f.name)}">
-      <div class="hero-info">
-        <div class="nick">${nick}</div>
-        <div class="fname">${esc(f.name)}</div>
-        <div class="record">
-          <span class="big mono">${esc(record(f))}</span>
-          <span class="lbl">W-L-D</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="bio">
-      <div><span class="k">Height</span><span class="v mono">${esc(heightStr(f.height))}</span></div>
-      <div><span class="k">Weight</span><span class="v mono">${f.weight ? esc(f.weight)+" lbs" : "N/A"}</span></div>
-      <div><span class="k">Reach</span><span class="v mono">${f.reach ? esc(f.reach)+'"' : "N/A"}</span></div>
-      <div><span class="k">Stance</span><span class="v">${esc(na(f.stance))}</span></div>
-      <div><span class="k">DOB</span><span class="v mono">${esc(formatDob(f.dob))}</span></div>
-    </div>
-
-    <div class="stat-groups">
-      <div class="group">
-        <h3>Striking</h3>
-        ${statRow("Sig. strikes landed / min", f.SLpM)}
-        ${statRow("Sig. strike accuracy", f.StrAcc, "%")}
-        ${statRow("Sig. strikes absorbed / min", f.SApM)}
-        ${statRow("Sig. strike defense", f.StrDef, "%")}
-      </div>
-      <div class="group">
-        <h3>Grappling</h3>
-        ${statRow("Takedowns / 15 min", f.TdAvg)}
-        ${statRow("Takedown accuracy", f.TdAcc, "%")}
-        ${statRow("Takedown defense", f.TdDef, "%")}
-        ${statRow("Submissions / 15 min", f.SubAvg)}
-      </div>
-    </div>
-
-    <div class="display-bar">
-      <div>
-        <div class="msg">Send this fighter to the Pi display?</div>
-        <div id="displayStatus" class="display-status"></div>
-      </div>
-      <button id="displayBtn" class="display-btn">Display on Pi</button>
-    </div>`;
+function updateDisplayAction(){
+  const visible=Boolean(selected)&&view==='fighters';
+  $('display-actions').hidden=!visible;
+  document.body.classList.toggle('has-selection',visible);
+  if(!selected)return;
+  const isCurrent=currentId===selected.fighterid;
+  const button=document.querySelector('[data-action="display"]');
+  button.disabled=displayBusy||isCurrent;
+  button.classList.toggle('is-selected',isCurrent);
+  button.textContent=displayBusy?'Saving…':isCurrent?'✓ Selected for Pi':'Display on Pi';
+  $('display-target').textContent=selected.name;
+  $('display-status').textContent=displayFeedback?.fighterId===selected.fighterid?displayFeedback.message:'';
 }
-
-/* display on Pi ------------------------------------------------------------ */
 async function displayOnPi(){
-  const btn = document.getElementById("displayBtn");
-  const status = document.getElementById("displayStatus");
-  if (!activeId || btn.disabled) return;
-  btn.disabled = true;
-  status.textContent = "Sending to Pi…";
+  if(!selected||displayBusy)return;
+  const f={...selected};displayBusy=true;displayFeedback=null;updateDisplayAction();
   try{
-    const res = await fetch(`/display?id=${encodeURIComponent(activeId)}`);
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
-    status.textContent = data.success
-      ? `Now displaying ${data.name} on the Pi.`
-      : "Couldn't send to the Pi.";
-  }catch(err){
-    status.textContent = "Couldn't reach the server. Is the backend running?";
-  }
-  btn.disabled = false;
+    const data=await api(`/display?id=${encodeURIComponent(f.fighterid)}`);
+    if(!data?.success)throw new Error('Not accepted');
+    currentId=f.fighterid;
+    displayFeedback={fighterId:f.fighterid,message:'Selection saved.'};
+    renderCurrent();notify(`${f.name} selected for Pi.`);
+  }catch{
+    displayFeedback={fighterId:f.fighterid,message:'Could not save. Try again.'};
+    notify('Could not save the selection.');
+  }finally{displayBusy=false;updateDisplayAction();}
 }
-
-/* ============================ MODE SWITCHING ============================= */
-const showcaseView   = document.getElementById("showcaseView");
-const liveView       = document.getElementById("liveView");
-const modeShowcaseEl = document.getElementById("modeShowcase");
-const modeLiveEl     = document.getElementById("modeLive");
-
-let liveLoaded = false;
-
-function setMode(mode){
-  const live = mode === "live";
-  liveView.classList.toggle("hidden", !live);
-  showcaseView.classList.toggle("hidden", live);
-  modeLiveEl.classList.toggle("active", live);
-  modeShowcaseEl.classList.toggle("active", !live);
-  if (live && !liveLoaded){ loadLive(); }        // fetch on first entry
-  else if (!live){ qEl.focus(); }
+function renderCurrent(){
+  const f=fighters.get(currentId)||[...favorites,...recent].find(f=>f.fighterid===currentId);
+  $('current-selection').textContent=!currentId?'None':f?.name||`Fighter ${currentId.slice(0,8)}…`;
+  updateDisplayAction();
 }
-
-/* ============================== LIVE MODE ================================ */
-const liveDotEl      = document.getElementById("liveDot");
-const liveTitleEl    = document.getElementById("liveTitle");
-const liveSubEl      = document.getElementById("liveSub");
-const liveContentEl  = document.getElementById("liveContent");
-
-/* A bout row. Shapes are guarded because the /live + /upcoming JSON isn't
-   finalised yet — anything missing falls back cleanly. */
-function boutRow(b){
-  const a = b.fighter_a || b.red || {};
-  const c = b.fighter_b || b.blue || {};
-  const aName = esc(a.name || b.fighter_a_name || "TBD");
-  const cName = esc(c.name || b.fighter_b_name || "TBD");
-  const wc = b.weightclass || b.weight_class || b.division || "";
-  const isLive = b.status === "live" || b.live === true;
-  // descriptor: LIVE when airing, otherwise the fight's date
-  const statusText = isLive ? "LIVE" : formatDate(b.date || b.start_time || b.CardSegmentStartTime);
-  return `
-    <div class="bout${isLive ? " is-live" : ""}">
-      <div class="f">
-        ${isLive ? '<span class="live-tag">Live</span>' : ""}
-        <div class="fn">${aName}</div>
-        <div class="fmeta">${esc(a.record || b.fighter_a_record || "")}</div>
-      </div>
-      <div class="vs">VS</div>
-      <div class="f right">
-        ${isLive ? '<span class="live-tag">Live</span>' : ""}
-        <div class="fn">${cName}</div>
-        <div class="fmeta">${esc(c.record || b.fighter_b_record || "")}</div>
-      </div>
-      <div class="wc">
-        ${wc ? `<span>${esc(wc)}</span>` : ""}
-        ${statusText ? `<span class="bout-status${isLive ? " live" : ""}">${statusText}</span>` : ""}
-      </div>
-    </div>`;
+async function pollCurrent(){
+  if(document.hidden||currentBusy)return;currentBusy=true;
+  try{const data=await api('/current',{timeout:7000});if(!data||!Object.prototype.hasOwnProperty.call(data,'active_fighter_id'))throw new Error('Invalid status');currentId=validId(data.active_fighter_id)?data.active_fighter_id:null;serverState(true);renderCurrent();}
+  catch{serverState(false);$('current-selection').textContent='Unavailable';}
+  finally{currentBusy=false;}
 }
-
-function renderBouts(list){
-  if (!Array.isArray(list) || !list.length){
-    liveContentEl.innerHTML = `<div class="live-status">No fights available yet — live/upcoming aren't wired to real data right now.</div>`;
-    return;
-  }
-  liveContentEl.innerHTML = list.map(boutRow).join("");
+function changeView(next){
+  view=next;for(const name of ['fighters','live']){const active=name===next;$(`${name}-view`).hidden=!active;$(`tab-${name}`).setAttribute('aria-selected',String(active));$(`tab-${name}`).tabIndex=active?0:-1;}
+  updateDisplayAction();
+  if(next==='live')loadLive();
 }
-
+function eventState(data){
+  const raw=String(data.status||'').toLowerCase();
+  if(['final','completed','complete','finished'].includes(raw))return 'completed';
+  if(data.live===true||['live','in progress','inprogress','in_progress'].includes(raw))return 'live';
+  if(['upcoming','scheduled','pending','not started'].includes(raw))return 'upcoming';
+  return 'unknown';
+}
+function asEvent(data){return data&&typeof data==='object'&&!Array.isArray(data)&&(data.event||data.name||Array.isArray(data.fights)||Array.isArray(data.card))?data:null;}
 async function loadLive(){
-  liveLoaded = true;
-  liveDotEl.classList.remove("on");
-  liveTitleEl.textContent = "Checking for a live event…";
-  liveSubEl.textContent = "";
-  liveContentEl.innerHTML = `<div class="live-status">Loading event status…</div>`;
-
-  // 1) Is an event live right now?
+  if(liveBusy||document.hidden||view!=='live')return;liveBusy=true;$('live-refresh').disabled=true;$('live-refresh').textContent='Refreshing…';
   try{
-    const res = await fetch("/live");
-    if (res.ok){
-      const data = await res.json();
-      // Treat a populated, non-"no event" payload as live.
-      const isLive = data && !data.stale && (data.status === "live" || data.live === true || (Array.isArray(data.fights) && data.fights.length && data.event));
-      if (isLive){
-        liveDotEl.classList.add("on");
-        liveTitleEl.textContent = data.name || data.event || "Live event";
-        liveSubEl.textContent = data.location || "Happening now";
-        renderBouts(data.fights || data.card || []);
-        return;
-      }
-    }
-  }catch(err){ /* fall through to upcoming */ }
-
-  // 2) Nothing live — show the upcoming card instead.
-  try{
-    const res = await fetch("/upcoming");
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
-    liveDotEl.classList.remove("on");
-    liveTitleEl.textContent = data.name || data.event || "Next event";
-    liveSubEl.textContent = [data.date, data.location].filter(Boolean).map(esc).join(" · ") || "Upcoming";
-    renderBouts(data.fights || data.card || []);
-  }catch(err){
-    liveTitleEl.textContent = "No event data";
-    liveSubEl.textContent = "";
-    liveContentEl.innerHTML = `<div class="live-status">Couldn't reach the live feed.<br>The backend may be unreachable, or live/upcoming isn't wired up yet.</div>`;
+    let data=null;try{data=asEvent(await api('/live',{timeout:15000}));}catch{}
+    if(!data){const next=await api('/upcoming',{timeout:12000});data=asEvent(next);if(!data&&(typeof next==='string'||typeof next==='number')&&String(next).trim())data={event:String(next),status:'unknown',fights:[],detailsUnavailable:true};}
+    if(!data)throw new Error('No event data');
+    eventData=data;lastReceived=new Date();liveFailure=false;renderEvent();
+  }catch{liveFailure=true;renderEvent();}
+  finally{liveBusy=false;$('live-refresh').disabled=false;$('live-refresh').textContent='Refresh card';}
+}
+function renderEvent(){
+  const d=eventData;const badge=$('event-badge');const note=$('event-note');
+  if(!d){badge.textContent='Unavailable';badge.className='badge warn';$('event-title').textContent='Event feed unavailable';$('event-meta').textContent='';$('bouts').innerHTML='<p class="live-empty">Card unavailable. Try refreshing.</p>';note.hidden=true;$('event-updated').textContent='No successful update yet.';return;}
+  const state=eventState(d), stale=liveFailure||Boolean(d.stale);
+  badge.textContent=stale?'Cached · status unconfirmed':({live:'Live event',completed:'Completed',upcoming:'Upcoming',unknown:'Status unconfirmed'}[state]);badge.className=`badge${stale?' warn':state==='live'?' live':''}`;
+  $('event-title').textContent=d.name||`Event ${d.event||''}`;
+  const start=d.date||d.start_time||d.StartTime;const parts=[d.location,dateLabel(start)].filter(Boolean);$('event-meta').textContent=parts.join(' · ');
+  const messages=[];if(liveFailure)messages.push('Refresh failed. Showing the last saved card.');else if(d.stale)messages.push('This card may be out of date.');
+  if(d.detailsUnavailable)messages.push('Matchups are not available yet.');
+  if($('spoilers').checked&&state!=='completed')messages.push('Only bouts marked complete are hidden; records may reveal results.');
+  note.textContent=messages.join(' ');note.hidden=!messages.length;
+  const list=Array.isArray(d.fights)?d.fights:Array.isArray(d.card)?d.card:[];
+  if($('spoilers').checked&&state==='completed')$('bouts').innerHTML='<p class="live-empty">Completed card hidden.</p>';
+  else{
+    const visible=list.filter(b=>b&&typeof b==='object').filter(b=>!$('spoilers').checked||!['final','completed','complete','finished'].includes(String(b.status||'').toLowerCase()));
+    $('bouts').innerHTML=visible.length?visible.map((b,i)=>boutRow(b,i,stale)).join(''):'<p class="live-empty">No matchups to show right now.</p>';
   }
+  $('event-updated').textContent=lastReceived?`Updated ${lastReceived.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',second:'2-digit'})} · Refreshes every 30s`:'Waiting for an update.';
 }
-
-async function displayLiveOnPi(){
-  const status = document.getElementById("liveDisplayStatus");
-  // The backend has no live-mode endpoint — /display only accepts ?id={fighterid}
-  // for showcase mode, and live.py + /upcoming don't exist yet. Hitting a fake
-  // endpoint would just 404; instead tell the user the truth.
-  status.textContent = "Live mode isn't wired to the backend yet — /display only handles fighters right now. Use Showcase mode to send a fighter to the Pi.";
+function boutRow(b,index,stale){
+  const a=b.fighter_a||b.red||{},c=b.fighter_b||b.blue||{};const status=String(b.status||'').toLowerCase();
+  const live=!stale&&(status==='live'||b.live===true);const completed=['final','completed','complete','finished'].includes(status);
+  const wc=b.weightclass||b.weight_class||b.division||'';
+  return `<div class="bout"><div class="bout-info"><span class="bout-number">${String(index+1).padStart(2,'0')}</span>${wc?`<span class="eyebrow">${esc(typeof wc==='object'?wc.Description||'':wc)}</span>`:''}${live?'<span class="badge live">Live</span>':completed?'<span class="badge">Completed</span>':''}</div><div><div class="bout-name">${esc(a.name||b.fighter_a_name||'TBD')}</div><div class="bout-record mono">${esc(typeof a.record==='string'?a.record:'')}</div></div><div class="vs">VS</div><div class="right"><div class="bout-name">${esc(c.name||b.fighter_b_name||'TBD')}</div><div class="bout-record mono">${esc(typeof c.record==='string'?c.record:'')}</div></div></div>`;
 }
-
-/* wiring ------------------------------------------------------------------ */
-goEl.addEventListener("click", search);
-qEl.addEventListener("keydown", e => { if (e.key === "Enter") search(); });
-deepBtnEl.addEventListener("click", deepSearch);
-cardEl.addEventListener("click", e => {
-  if (e.target && e.target.id === "displayBtn") displayOnPi();
+$('search-form').addEventListener('submit',event=>{event.preventDefault();search();});
+$('query').addEventListener('input',()=>{clearTimeout(searchTimer);searchVersion++;deepVersion++;searchAbort?.abort();$('results').innerHTML='';$('deep').hidden=true;setSearchStatus('');searchTimer=setTimeout(search,350);});
+$('deep-button').addEventListener('click',deepSearch);
+$('back-search').addEventListener('click',()=>{$('search-form').scrollIntoView({block:'start'});$('query').focus({preventScroll:true});});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button');if(!button)return;
+  if(button.dataset.open){openFighter(button.dataset.open);return;}
+  if(button.dataset.removeCompare){comparison=comparison.filter(f=>f.fighterid!==button.dataset.removeCompare);renderComparison();renderCard();return;}
+  switch(button.dataset.action){case 'favorite':toggleFavorite();break;case 'compare':toggleCompare();break;case 'display':displayOnPi();break;case 'clear-compare':comparison=[];renderComparison();renderCard();break;}
 });
-modeShowcaseEl.addEventListener("click", () => setMode("showcase"));
-modeLiveEl.addEventListener("click", () => setMode("live"));
-document.getElementById("liveRefresh").addEventListener("click", loadLive);
-document.getElementById("liveDisplayBtn").addEventListener("click", displayLiveOnPi);
-qEl.focus();
+$('clear-recent').addEventListener('click',()=>{recent=[];save('recent',recent);renderCollections();notify('Recent fighters cleared.');});
+for(const name of ['fighters','live'])$(`tab-${name}`).addEventListener('click',()=>changeView(name));
+document.querySelector('[role="tablist"]').addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?'fighters':event.key==='End'?'live':view==='fighters'?'live':'fighters';changeView(next);$(`tab-${next}`).focus();});
+$('live-refresh').addEventListener('click',loadLive);
+$('spoilers').checked=readSaved('hide-completed',false)===true;
+$('spoilers').addEventListener('change',()=>{save('hide-completed',$('spoilers').checked);if(eventData)renderEvent();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){pollCurrent();if(view==='live')loadLive();}});
+window.addEventListener('online',()=>{pollCurrent();if(view==='live')loadLive();});
+window.addEventListener('offline',()=>serverState(false));
+renderCollections();updateDeepButton();pollCurrent();
+setInterval(()=>{if(!document.hidden)updateDeepButton();},1000);
+setInterval(pollCurrent,15000);
+setInterval(()=>{if(view==='live'&&!document.hidden)loadLive();},30000);
 </script>
 </body>
 </html>

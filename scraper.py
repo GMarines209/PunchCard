@@ -40,8 +40,8 @@ def scrape_all(links):
             page = browser.new_page()
             # loop from main ===================
             for link in links:
-                page.goto(link)
                 try:
+                    page.goto(link)
                     # Wait for the fighter name to pass cloudflare 
                     page.wait_for_selector(".b-content__title-highlight", timeout=15000)
                 except Exception:

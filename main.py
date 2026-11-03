@@ -78,7 +78,11 @@ def full_scrape():
     print("Starting crawl...\n")
 
     links = spider.alpha_crawl()
-    scraper.scrape_all(links)
+    stats = scraper.scrape_all(links)
+    
+    for fighter in stats:
+        if fighter is not None:
+            database.save_complete_fighter(fighter)
 
 if __name__ == "__main__":
     main()
