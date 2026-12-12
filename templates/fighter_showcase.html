@@ -28,7 +28,7 @@
   body{
     background:#0a0b0d;
     color:var(--text);
-    font-family:Cambria, Cochin, Georgia, Times, 'Times New Roman', serif;
+    font-family:"DejaVu Sans","Liberation Sans",system-ui,-apple-system,sans-serif;
     -webkit-font-smoothing:antialiased;
     min-height:100vh;
     display:flex;flex-direction:column;align-items:center;gap:18px;
@@ -54,11 +54,11 @@
         transform-origin:top left;
         width:240px;height:320px;
         background:var(--card-bg);
-        border:3px solid var(--frame);      
-        border-radius:8px;                  
-        display:flex;flex-direction:column; 
-        gap:6px;                            
-        padding:6px;
+        border:3px solid var(--frame);
+        border-radius:8px;
+        display:flex;flex-direction:column;
+        gap:5px;
+        padding:5px;
         overflow:hidden;
     }
   /* ======================== fighter portrait things  ================================== */
@@ -67,19 +67,19 @@
         border: 1px solid var(--frame-dark);
         background: var(--card-bg);
         flex: none;
-        padding: 4px;
+        padding: 3px 4px;
     }
     .header .word{
         font-family: "Sternbach","Segoe UI",system-ui,sans-serif;
-        font-size:18px;font-weight:bold;font-style:italic;letter-spacing:1px;
+        font-size:17px;font-weight:bold;font-style:italic;letter-spacing:1px;line-height:1.1;
     }
     .header .div{
         color: var(--label);
-        font-size:7px;letter-spacing:4px;text-transform:uppercase;
+        font-size:8px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-top:1px;
     }
 
     .portrait{
-        flex:1;                            
+        flex:1;
         min-height:0;background:var(--portrait-bg);border:2px solid var(--frame-dark);
         border-radius:6px; position:relative;overflow:hidden;
         display:flex;align-items:flex-end;justify-content:center;
@@ -94,31 +94,49 @@
         background: var(--plate);       /* A3 — the white anchor */
         border-radius: 5px;
         flex: none;
-        padding: 5px 6px;
+        padding: 4px 6px;
     }
     .nameplate .name{
         color: var(--plate-ink);        /* dark text on the white plate */
-        font-size:16px;font-weight:500;letter-spacing:1px;text-transform:uppercase;
+        font-size:14px;font-weight:800;letter-spacing:0.5px;line-height:1.15;text-transform:uppercase;
     }
     .nameplate .nickname{
         color: var(--frame);            /* maroon sub-line */
-        font-size:6px;letter-spacing:1px;text-transform:uppercase;
+        font-size:8px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;margin-top:1px;
     }
 
     .record{
-        text-align: center;
+        display:flex;align-items:center;justify-content:space-between;
         background: var(--panel);       /* A10 — the recipe */
         border-radius: 5px;
         flex: none;
-        padding: 5px 6px;
+        padding: 4px 8px;
+    }
+    .record .left{
+        display:flex;flex-direction:column;align-items:flex-start;
     }
     .record .u{
         color:var(--text-muted);
-        font-size:6px;letter-spacing:1px;text-transform:uppercase;
+        font-size:7px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;
     }
     .record .l{
         color:var(--text);
-        font-size:13px;font-weight:500;margin-top:2px;
+        font-size:14px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;
+    }
+    .page-meta{
+        display:flex;flex-direction:column;align-items:flex-end;gap:3px;
+    }
+    .page-label{
+        color:var(--label);font-size:7.5px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;
+    }
+    .page-dots{
+        display:flex;gap:4px;
+    }
+    .page-dots span{
+        width:5px;height:5px;border-radius:50%;background:#3a3c42;
+    }
+    .page-dots span.active{
+        background:var(--label);
     }
 
     .stats_grid{
@@ -128,17 +146,18 @@
         flex:none;
     }
     .stats{
-        display:flex;justify-content:space-between;  
-        align-items:center;
+        display:flex;flex-direction:column;
+        align-items:flex-start;
+        gap:1px;
         background:var(--panel);
         border-radius:4px;
-        padding:5px 8px;
+        padding:4px 7px;
     }
     .stats .tag{
-        color:var(--label);font-size:7px;letter-spacing:1px;text-transform:uppercase
+        color:var(--label);font-size:7.5px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;line-height:1.1;
     }
     .stats .info{
-        color:#eee;font-size:9px;font-weight:500
+        color:#ffffff;font-size:12px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;
     }
 </style>
 </head>
@@ -151,7 +170,7 @@
             </div>
 
             <div class="portrait">
-                <img class="image" src="/images/{{ fighter.fighterid }}.png" alt="{{ fighter.name }}" onerror="this.style.display='none'">
+                <img class="image" src="/images/{{ fighter.fighterid }}.png" alt="{{ fighter.name }}" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/images/default.png';}else{this.style.display='none';}">
             </div>
 
             <div class="nameplate">
@@ -160,8 +179,18 @@
             </div>
 
             <div class="record">
-                <div class="u"> Record </div>
-                <div class="l">{{ fighter.wins }}-{{ fighter.losses }}-{{ fighter.draws }}</div>
+                <div class="left">
+                    <div class="u">Record</div>
+                    <div class="l">{{ fighter.wins }}-{{ fighter.losses }}-{{ fighter.draws }}{% if fighter.nocontest and fighter.nocontest > 0 %} ({{ fighter.nocontest }} NC){% endif %}</div>
+                </div>
+                <div class="page-meta">
+                    <div class="page-label">{% if stat_page == 'striking' %}Striking{% elif stat_page == 'grappling' %}Grappling{% else %}Physical{% endif %}</div>
+                    <div class="page-dots">
+                        <span class="{% if stat_page != 'striking' and stat_page != 'grappling' %}active{% endif %}"></span>
+                        <span class="{% if stat_page == 'striking' %}active{% endif %}"></span>
+                        <span class="{% if stat_page == 'grappling' %}active{% endif %}"></span>
+                    </div>
+                </div>
             </div>
 
 
