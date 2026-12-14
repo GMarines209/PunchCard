@@ -1,15 +1,48 @@
+import cache, database, utils, render, live
+
 from flask import Flask, jsonify, request
 from flask import render_template
-import cache, database, utils, render, live
 from flask import send_from_directory, abort
-import glob,os
+from flask import send_file 
+
+import glob, os, socket
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = Flask(__name__)
 active_fighter = None
+VALID_PAGES = {"physical", "striking", "grappling"}
 
 @app.route("/")
 def index():
     return render_template('index.html')
+
+def _get_lan_ip():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
+@app.route("/qr")
+def qr():
+    url = os.environ.get("PUNCHCARD_PUBLIC_URL", "").strip().rstrip("/")
+    if not url:
+        host = request.host.split(":")[0]
+        if host in ("127.0.0.1", "localhost"):
+            lan_ip = _get_lan_ip()
+            if lan_ip:
+                port = request.host.split(":", 1)[1] if ":" in request.host else ""
+                scheme = request.scheme or "http"
+                url = f"{scheme}://{lan_ip}" + (f":{port}" if port else "")
+        if not url:
+            url = request.host_url.rstrip("/")
+    buf = render.render_qr(url)
+    return send_file(buf, mimetype="image/png")
+    
 
 @app.route("/live") 
 def live_results():
@@ -44,13 +77,19 @@ def display_fighter():
 @app.route("/render")
 def render_fighter():
     fighter_id = request.args.get("id") or active_fighter
-    stat_type = request.args.get("type")
-    pi = request.args.get("view") == "pi"
-
     if not fighter_id:
         return jsonify({"error": "No fighter selected"}), 404
-    
+    if not utils.validate_hex(fighter_id):
+        return jsonify({"error": "Improper 'id' parameter"}), 400
+
+    stat_type = request.args.get("type") or "physical"
+    if stat_type not in VALID_PAGES:
+        return jsonify({"error": "Invalid 'type' parameter"}), 400
+    pi = request.args.get("view") == "pi"
+
     full_stats = cache.get_stats(fighter_id)
+    if full_stats is None:
+        return jsonify({"error": "Fighter not found"}), 404
 
     full_stats["weightclass"] = utils.normalize_weight(full_stats["weight"])
     full_stats["age"] = utils.normalize_age(full_stats["dob"])
@@ -60,10 +99,17 @@ def render_fighter():
 
 @app.route("/serve")
 def serve_render():
+    stat_page = request.args.get("page") or "physical"
+    if stat_page not in VALID_PAGES:
+        return jsonify({"error": "Invalid 'page' parameter"}), 400
     fighter_id = request.args.get("id")
-    stat_page = request.args.get("page", "physical")
     if not fighter_id:
         return jsonify({"error": "Missing 'id' parameter"}), 400
+    if not utils.validate_hex(fighter_id):
+        return jsonify({"error": "Improper 'id' parameter"}), 400
+    if not cache.get_stats(fighter_id):
+        return jsonify({"error": "Fighter not found"}), 404
+
     render.main(fighter_id)
     matches = glob.glob(f"renders/{fighter_id}_{stat_page}_*.png")
     if not matches:
@@ -109,10 +155,11 @@ def serve_image(fighterid):
     fid = fighterid.removesuffix(".png")
     if(fid == "default"):
         return send_from_directory("images", f"{fid}.png")
-    try:
-        int(fid, 16)
-    except ValueError:
+    
+    if not (utils.validate_hex(fid)):
         abort(404)
-    if len(fid) != 16:
-        abort(404)
+
+    if not os.path.isfile(os.path.join("images", f"{fid}.png")):
+        return send_from_directory("images", "default.png", max_age=0)
+
     return send_from_directory("images", f"{fid}.png")
